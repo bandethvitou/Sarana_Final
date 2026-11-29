@@ -94,6 +94,18 @@ public class MultiPositionResolver {
         return roles.contains("ROLE_" + role.toUpperCase()) || roles.contains(role);
     }
 
+    /**
+     * Permissions that come from the user's account role (users.role), e.g. "ROLE_MANAGER" or "MANAGER".
+     * Uses the same mapping as positions, so a manager without any staff position still gets manager permissions.
+     */
+    public Set<String> permissionsForRole(String role) {
+        if (role == null) {
+            return Set.of();
+        }
+        String name = role.startsWith("ROLE_") ? role.substring(5) : role;
+        return getPermissionsForPosition(name);
+    }
+
     private Set<String> getPermissionsForPosition(String positionName) {
         Set<String> permissions = new HashSet<>();
 

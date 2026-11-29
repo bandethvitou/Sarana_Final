@@ -60,12 +60,6 @@ public class ReceptionController {
         return ResponseEntity.ok(ApiResponse.success("Payment recorded", response));
     }
 
-    @GetMapping("/visitors")
-    public ResponseEntity<ApiResponse<Object>> getVisitors() {
-        // Mock for Phase 1
-        return ResponseEntity.ok(ApiResponse.success(java.util.List.of()));
-    }
-
     @PostMapping("/check-in")
     public ResponseEntity<ApiResponse<Map<String, Object>>> checkInStudent(@RequestBody Map<String, Object> request) {
         Map<String, Object> response = new HashMap<>();

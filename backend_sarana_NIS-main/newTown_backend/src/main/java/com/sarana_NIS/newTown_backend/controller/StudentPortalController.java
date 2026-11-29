@@ -35,35 +35,6 @@ public class StudentPortalController {
         return ResponseEntity.ok(ApiResponse.success(schedule));
     }
 
-    // 3. Academics
-    @GetMapping("/scores")
-    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getScores() {
-        List<Map<String, Object>> scores = List.of(
-                Map.of("subject", "Mathematics", "score", 92, "grade", "A", "term", "Term 1"),
-                Map.of("subject", "Science", "score", 85, "grade", "B", "term", "Term 1")
-        );
-        return ResponseEntity.ok(ApiResponse.success(scores));
-    }
-
-    @GetMapping("/attendance")
-    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getAttendance() {
-        List<Map<String, Object>> attendance = List.of(
-                Map.of("date", "2025-06-01", "status", "PRESENT"),
-                Map.of("date", "2025-06-02", "status", "PRESENT"),
-                Map.of("date", "2025-06-03", "status", "LATE")
-        );
-        return ResponseEntity.ok(ApiResponse.success(attendance));
-    }
-
-    @GetMapping("/homework")
-    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getHomework() {
-        List<Map<String, Object>> homework = List.of(
-                Map.of("id", 1, "subject", "Mathematics", "title", "Page 45 Ex 2", "dueDate", "2025-06-28", "status", "PENDING"),
-                Map.of("id", 2, "subject", "Science", "title", "Lab Report", "dueDate", "2025-06-29", "status", "PENDING")
-        );
-        return ResponseEntity.ok(ApiResponse.success(homework));
-    }
-
     @PostMapping("/homework/{id}/submit")
     public ResponseEntity<ApiResponse<String>> submitHomework(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.success("Homework submitted successfully", null));

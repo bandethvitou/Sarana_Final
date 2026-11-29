@@ -27,15 +27,6 @@ public class StaffReportController {
         this.staffService = staffService;
     }
 
-    @GetMapping
-    @RequiresRole("MANAGER")
-    @Operation(summary = "Get all staff reports")
-    public ResponseEntity<ApiResponse<List<StaffResponse>>> getAllStaffReports() {
-        log.info("Fetching all staff reports");
-        // TODO: Implement Phase 2
-        return ResponseEntity.ok(ApiResponse.success(java.util.Collections.emptyList()));
-    }
-
     @GetMapping("/{id}")
     @RequiresRole("MANAGER")
     @Operation(summary = "Get staff report by ID")

@@ -102,14 +102,6 @@ public class ManagerPortalController {
     }
 
     // ============================================================
-    // 5. PROPOSALS (Mocked for UI)
-    // ============================================================
-    @PostMapping("/proposals")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> createProposal(@RequestBody Map<String, Object> payload) {
-        return ResponseEntity.ok(ApiResponse.success("Proposal submitted to Director", Map.of("status", "PENDING")));
-    }
-
-    // ============================================================
     // 6. STAFF REPORTS
     // ============================================================
     @GetMapping("/staff-reports")

@@ -23,12 +23,6 @@ public class DirectorPortalController {
         this.userRepository = userRepository;
     }
 
-    // --- USERS ---
-    @GetMapping("/users")
-    public ResponseEntity<ApiResponse<List<User>>> getAllUsers() {
-        return ResponseEntity.ok(ApiResponse.success(userRepository.findAll()));
-    }
-
     @PutMapping("/users/{id}/promote")
     public ResponseEntity<ApiResponse<User>> promoteUser(@PathVariable Long id) {
         User user = userRepository.findById(id).orElseThrow(() -> new RuntimeException("User not found"));
@@ -43,28 +37,6 @@ public class DirectorPortalController {
         user.setRole(UserRole.TEACHER); // FIXED: Demote to Teacher (since STAFF no longer exists)
         userRepository.save(user);
         return ResponseEntity.ok(ApiResponse.success("User demoted to Teacher", user));
-    }
-
-    // --- SETTINGS ---
-    @GetMapping("/settings")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> getSettings() {
-        Map<String, Object> settings = Map.of(
-                "schoolName", "NIS International School",
-                "academicYear", "2025-2026",
-                "semester", "Semester 1",
-                "currency", "USD",
-                "timezone", "Asia/Phnom_Penh"
-        );
-        return ResponseEntity.ok(ApiResponse.success(settings));
-    }
-
-    // --- AUDIT LOGS ---
-    @GetMapping("/logs")
-    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getAuditLogs() {
-        List<Map<String, Object>> logs = new ArrayList<>();
-        logs.add(Map.of("id", 1, "user", "director@nis.edu", "action", "LOGIN_SUCCESS", "date", "2025-06-25 08:30"));
-        logs.add(Map.of("id", 2, "user", "reception@nis.edu", "action", "STUDENT_ENROLLED", "date", "2025-06-25 09:15"));
-        return ResponseEntity.ok(ApiResponse.success(logs));
     }
 
     // --- MEETINGS (Mock) ---
