@@ -1,7 +1,7 @@
 // src/services/api.js
 import axios from 'axios';
 
-const API_BASE_URL = 'http://localhost:8081/api';
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8081/api';
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -26,11 +26,10 @@ api.interceptors.response.use(
     const originalRequest = error.config;
     const status = error.response?.status;
 
-    // 🔑 THE FIX: Skip refresh flow entirely for mock tokens
-    const token = localStorage.getItem('token');
-    const isMockToken = token?.startsWith('mock-jwt-token-');
+    // Don't try to refresh for the login/refresh calls themselves (wrong password is a normal 401)
+    const isAuthCall = originalRequest?.url?.startsWith('/auth/');
 
-    if (status === 401 && !originalRequest._retry && !isMockToken) {
+    if (status === 401 && originalRequest && !originalRequest._retry && !isAuthCall) {
       originalRequest._retry = true;
       try {
         const refreshToken = localStorage.getItem('refreshToken');
@@ -41,17 +40,20 @@ api.interceptors.response.use(
         if (!newToken) throw new Error('Refresh returned no token');
 
         localStorage.setItem('token', newToken);
+        const newRefresh = response.data?.data?.refreshToken;
+        if (newRefresh) localStorage.setItem('refreshToken', newRefresh);
         originalRequest.headers.Authorization = `Bearer ${newToken}`;
         return api(originalRequest);
-      } catch (refreshError) {
-        localStorage.clear();
+      } catch {
+        localStorage.removeItem('token');
+        localStorage.removeItem('refreshToken');
+        localStorage.removeItem('user');
         if (!window.location.pathname.startsWith('/login')) {
           window.dispatchEvent(new Event('auth:logout'));
         }
       }
     }
 
-    // For mock tokens: just reject, don't redirect
     return Promise.reject(error);
   }
 );

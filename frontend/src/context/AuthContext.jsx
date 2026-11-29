@@ -1,51 +1,110 @@
 // src/context/AuthContext.jsx
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import api from '../services/api';
 
 const AuthContext = createContext();
 
-const FALLBACK_USERS = {
-  director: { username: 'director@nis.edu', password: 'director123', role: 'director', name: 'Mr. B. Soth' },
-  'top-manager': { username: 'topmanager@nis.edu', password: 'topmanager123', role: 'top-manager', name: 'Mr. T. Manager' },
-  manager: { username: 'manager@nis.edu', password: 'manager123', role: 'manager', name: 'Ms. M. Ly' },
-  reception: { username: 'reception@nis.edu', password: 'reception123', role: 'reception', name: 'Mrs. R. Eception' },
-  teacher: { username: 'teacher@nis.edu', password: 'teacher123', role: 'teacher', name: 'Ms. Anna' },
-  parent: { username: 'parent@nis.edu', password: 'parent123', role: 'parent', name: 'Mrs. P. Arent' },
-  student: { username: 'student@nis.edu', password: 'student123', role: 'student', name: 'Mr. S. Tudent' },
+// Backend role (from JWT / login response) -> frontend route role
+const ROLE_MAP = {
+  ROLE_DIRECTOR: 'director',
+  ROLE_TOP_MANAGER: 'top-manager',
+  ROLE_MANAGER: 'manager',
+  ROLE_RECEPTIONIST: 'reception',
+  ROLE_TEACHER: 'teacher',
+  ROLE_STUDENT: 'student',
+  ROLE_PARENT: 'parent',
+};
+
+const toFrontendRole = (roles = []) => {
+  for (const r of roles) {
+    const key = r?.startsWith('ROLE_') ? r : `ROLE_${r}`;
+    if (ROLE_MAP[key]) return ROLE_MAP[key];
+  }
+  return null;
+};
+
+const clearSession = () => {
+  localStorage.removeItem('user');
+  localStorage.removeItem('token');
+  localStorage.removeItem('refreshToken');
+  localStorage.removeItem('school_settings');
+};
+
+// Read the saved session once, on first render
+const loadStoredUser = () => {
+  const storedUser = localStorage.getItem('user');
+  const token = localStorage.getItem('token');
+  // Old sessions from the fake login have a mock token: drop them so the user logs in for real
+  if (storedUser && token && !token.startsWith('mock-')) {
+    try { return JSON.parse(storedUser); } catch { clearSession(); return null; }
+  }
+  if (storedUser || token) clearSession();
+  return null;
 };
 
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState(loadStoredUser);
+  const loading = false;
 
+  // api.js fires this when the token is expired and refresh failed
   useEffect(() => {
-    const storedUser = localStorage.getItem('user');
-    if (storedUser) {
-      try { setUser(JSON.parse(storedUser)); } catch (e) {}
-    }
-    setLoading(false);
+    const onLogout = () => { clearSession(); setUser(null); };
+    window.addEventListener('auth:logout', onLogout);
+    return () => window.removeEventListener('auth:logout', onLogout);
   }, []);
 
-  const login = (email, password) => {
-    const foundUser = Object.values(FALLBACK_USERS).find(
-      u => u.username.toLowerCase() === email.toLowerCase() && u.password === password
-    );
+  // Calls POST /api/auth/login and stores the real JWT
+  const login = async (email, password) => {
+    try {
+      const res = await api.post('/auth/login', { username: email.trim(), password });
+      const data = res.data?.data;
+      if (!res.data?.success || !data?.accessToken) {
+        return { success: false, error: res.data?.message || 'Invalid email or password' };
+      }
 
-    if (foundUser) {
-      localStorage.setItem('user', JSON.stringify(foundUser));
-      localStorage.setItem('token', 'mock-jwt-token-fallback');
-      setUser(foundUser);
-      return { success: true, user: foundUser };
+      const info = data.user || {};
+      const role = toFrontendRole(info.roles);
+      if (!role) {
+        return { success: false, error: 'This account has no role in the web app' };
+      }
+
+      const loggedInUser = {
+        id: info.id,
+        username: info.username,
+        email: info.email,
+        name: info.fullName || info.username,
+        role,
+        roles: info.roles,
+        avatarUrl: info.avatarUrl,
+      };
+
+      localStorage.setItem('token', data.accessToken);
+      if (data.refreshToken) localStorage.setItem('refreshToken', data.refreshToken);
+      localStorage.setItem('user', JSON.stringify(loggedInUser));
+      setUser(loggedInUser);
+      return { success: true, user: loggedInUser };
+    } catch (err) {
+      const status = err.response?.status;
+      if (status === 401 || status === 403 || status === 400) {
+        return { success: false, error: 'Invalid email or password' };
+      }
+      if (!err.response) {
+        return { success: false, error: 'Cannot reach the server. Is the backend running on port 8081?' };
+      }
+      return { success: false, error: err.response?.data?.message || 'Login failed' };
     }
-
-    return { success: false, error: 'Invalid email or password' };
   };
 
-  // ✅ CORRECT LOGOUT: Clears storage and state. React handles the redirect.
-  const logout = () => {
-    localStorage.removeItem('user');
-    localStorage.removeItem('token');
-    setUser(null); // This instantly triggers the ProtectedRoute to redirect to /login
-  };
+  const logout = useCallback(() => {
+    const refreshToken = localStorage.getItem('refreshToken');
+    if (refreshToken) {
+      // Best effort: revoke the refresh token on the server
+      api.post('/auth/logout', { refreshToken }).catch(() => {});
+    }
+    clearSession();
+    setUser(null);
+    window.location.href = '/login';
+  }, []);
 
   const updateUser = (updatedData) => {
     const newUser = { ...user, ...updatedData };

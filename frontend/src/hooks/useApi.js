@@ -11,15 +11,6 @@ export function useApi(apiCall, options = {}) {
   apiCallRef.current = apiCall;
 
   const execute = useCallback(async (...args) => {
-    // 🔥 THE FIX: Check if we are using a mock token
-    const token = localStorage.getItem('token');
-    if (token && token.startsWith('mock-token')) {
-      // If it's a mock token, fake a successful response with empty data
-      setLoading(false);
-      setData(null); 
-      return null;
-    }
-
     setLoading(true);
     setError(null);
     try {

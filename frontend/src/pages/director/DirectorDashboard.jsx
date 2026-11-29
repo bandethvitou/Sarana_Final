@@ -55,6 +55,19 @@ export default function DirectorDashboard() {
     { onError: () => toast.error('Failed to load fee summary') }
   );
 
+  // GET /api/goals returns a page ({ content: [...] }), not a plain list
+  const goalList = (Array.isArray(goals) ? goals : goals?.content || []).map((g) => {
+    const target = Number(g.target) || 0;
+    const current = Number(g.current) || 0;
+    return {
+      ...g,
+      progress: g.progress ?? (target > 0 ? Math.min(100, Math.round((current / target) * 100)) : 0),
+      managerName: typeof g.manager === 'object' && g.manager !== null
+        ? (g.manager.fullName || [g.manager.firstName, g.manager.lastName].filter(Boolean).join(' ') || g.manager.username)
+        : g.manager,
+    };
+  });
+
   useEffect(() => {
     const now = new Date();
     const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
@@ -284,8 +297,8 @@ export default function DirectorDashboard() {
           </div>
           {goalsLoading ? (
             <div className="text-center py-4 text-gray-400">Loading...</div>
-          ) : Array.isArray(goals) && goals.length > 0 ? (
-            goals.slice(0, 3).map((goal, i) => (
+          ) : goalList.length > 0 ? (
+            goalList.slice(0, 3).map((goal, i) => (
               <div key={i} className="mb-4 last:mb-0">
                 <div className="flex justify-between items-center mb-1">
                   <span className="font-medium">{goal.title}</span>
@@ -294,7 +307,7 @@ export default function DirectorDashboard() {
                 <div className="w-full bg-gray-200 rounded-full h-2">
                   <div className="bg-blue-900 h-2 rounded-full transition-all" style={{ width: `${goal.progress || 0}%` }}></div>
                 </div>
-                {goal.manager && <div className="text-xs text-gray-400 mt-1">Manager: {goal.manager}</div>}
+                {goal.managerName && <div className="text-xs text-gray-400 mt-1">Manager: {goal.managerName}</div>}
               </div>
             ))
           ) : (
@@ -326,21 +339,21 @@ export default function DirectorDashboard() {
           ) : (
             <>
               <div className="text-center py-4 mb-4">
-                <div className="text-4xl font-bold text-blue-900">{feeSummary?.collectionRate || 93}%</div>
+                <div className="text-4xl font-bold text-blue-900">{feeSummary ? Math.round(feeSummary.collectionRate ?? 0) : 93}%</div>
                 <p className="text-gray-500 mt-1">Collection Rate</p>
               </div>
               <div className="space-y-2">
                 <div className="flex justify-between py-2 border-b text-sm">
                   <span className="text-gray-500">Collected (MTD)</span>
-                  <span className="font-bold text-green-600">${(feeSummary?.collected || 45000).toLocaleString()}</span>
+                  <span className="font-bold text-green-600">${Number(feeSummary ? feeSummary.collected ?? 0 : 45000).toLocaleString()}</span>
                 </div>
                 <div className="flex justify-between py-2 border-b text-sm">
                   <span className="text-gray-500">Outstanding</span>
-                  <span className="font-bold text-orange-600">${(feeSummary?.outstanding || 3200).toLocaleString()}</span>
+                  <span className="font-bold text-orange-600">${Number(feeSummary ? feeSummary.outstanding ?? 0 : 3200).toLocaleString()}</span>
                 </div>
                 <div className="flex justify-between py-2 text-sm">
                   <span className="text-gray-500">Defaulters</span>
-                  <span className="font-bold text-red-600">{feeSummary?.defaulters || 12} students</span>
+                  <span className="font-bold text-red-600">{feeSummary ? (feeSummary.defaultersCount ?? feeSummary.defaulters ?? 0) : 12} students</span>
                 </div>
               </div>
             </>
