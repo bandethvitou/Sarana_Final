@@ -1,6 +1,7 @@
 package com.sarana_NIS.newTown_backend.model.entity.core;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.sarana_NIS.newTown_backend.model.entity.BaseEntity;
 import com.sarana_NIS.newTown_backend.model.entity.user.Staff;
 import com.sarana_NIS.newTown_backend.model.entity.user.Student;
@@ -19,6 +20,8 @@ public class User extends BaseEntity {
     @Column(nullable = false, unique = true, length = 50)
     private String username;
 
+    // Never send the password hash in API responses (User is returned inside goals, tasks, etc.)
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     @Column(name = "password_hash", nullable = false)
     private String passwordHash;
 

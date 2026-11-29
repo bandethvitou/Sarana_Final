@@ -5,6 +5,10 @@ import com.sarana_NIS.newTown_backend.dto.response.auth.LoginResponse;
 import com.sarana_NIS.newTown_backend.dto.response.auth.VerifyEmailResponse;
 import com.sarana_NIS.newTown_backend.model.entity.core.RefreshToken;
 import com.sarana_NIS.newTown_backend.model.entity.core.User;
+import com.sarana_NIS.newTown_backend.model.enums.UserRole;
+import com.sarana_NIS.newTown_backend.model.enums.UserStatus;
+import com.sarana_NIS.newTown_backend.exception.BusinessException;
+import com.sarana_NIS.newTown_backend.exception.DuplicateResourceException;
 import com.sarana_NIS.newTown_backend.repository.RefreshTokenRepository;
 import com.sarana_NIS.newTown_backend.repository.UserRepository;
 import com.sarana_NIS.newTown_backend.security.jwt.JwtTokenProvider;
@@ -88,6 +92,46 @@ public class AuthService {
 
         log.info("User logged in: {}", userDetails.getUsername());
         return response;
+    }
+
+    /**
+     * Self sign-up. Only parents and students may create their own account;
+     * staff accounts (director, managers, teachers, reception) are created by the director.
+     * On success the new user is logged in and gets tokens like a normal login.
+     */
+    @Transactional
+    public LoginResponse register(RegisterRequest request) {
+        String roleName = request.getRole() == null ? "" : request.getRole().trim().toUpperCase();
+        UserRole role;
+        if ("PARENT".equals(roleName)) {
+            role = UserRole.PARENT;
+        } else if ("STUDENT".equals(roleName)) {
+            role = UserRole.STUDENT;
+        } else {
+            throw new BusinessException("Sign up is only for Parent and Student accounts", "ROLE_NOT_ALLOWED", 400);
+        }
+
+        String email = request.getEmail().trim().toLowerCase();
+        if (userRepository.existsByEmail(email) || userRepository.existsByUsername(email)) {
+            throw new DuplicateResourceException("An account with this email already exists");
+        }
+
+        User user = new User();
+        user.setUsername(email);
+        user.setEmail(email);
+        user.setFirstName(request.getFirstName().trim());
+        user.setLastName(request.getLastName().trim());
+        user.setPhone(request.getPhone());
+        user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+        user.setRole(role);
+        user.setUserStatus(UserStatus.ACTIVE);
+        user.setIsEmailVerified(false);
+        user.setAccountLocked(false);
+        user.setFailedLoginAttempts(0);
+        userRepository.save(user);
+        log.info("New {} account registered: {}", role, email);
+
+        return login(new LoginRequest(email, request.getPassword()));
     }
 
     public void logout(LogoutRequest request) {

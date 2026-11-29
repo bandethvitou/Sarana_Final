@@ -26,15 +26,6 @@ public class ManagerTeamController {
         this.staffService = staffService;
     }
 
-    @GetMapping
-    @RequiresRole("MANAGER")
-    @Operation(summary = "Get all team members")
-    public ResponseEntity<ApiResponse<List<StaffResponse>>> getTeam() {
-        log.info("Fetching team members");
-        // TODO: Get current user's department and fetch staff
-        return ResponseEntity.ok(ApiResponse.success(null));
-    }
-
     @GetMapping("/{id}")
     @RequiresRole("MANAGER")
     @Operation(summary = "Get team member by ID")

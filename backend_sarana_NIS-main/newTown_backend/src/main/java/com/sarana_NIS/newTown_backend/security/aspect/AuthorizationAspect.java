@@ -75,7 +75,7 @@ public class AuthorizationAspect {
         if (requiresRole != null) {
             log.debug("Checking roles: {}, requireAll: {}",
                     Arrays.toString(requiresRole.value()), requiresRole.requireAll());
-            checkRoles(userId, requiresRole.value(), requiresRole.requireAll());
+            checkRoles(userDetails, requiresRole.value(), requiresRole.requireAll());
         }
 
         // Check requires permission
@@ -83,17 +83,57 @@ public class AuthorizationAspect {
         if (requiresPermission != null) {
             log.debug("Checking permissions: {}, requireAll: {}",
                     Arrays.toString(requiresPermission.value()), requiresPermission.requireAll());
-            checkPermissions(userId, requiresPermission.value(), requiresPermission.requireAll());
+            checkPermissions(userDetails, requiresPermission.value(), requiresPermission.requireAll());
         }
 
         log.debug("Authorization successful for user: {}", userDetails.getUsername());
         return joinPoint.proceed();
     }
 
-    private void checkRoles(Long userId, String[] requiredRoles, boolean requireAll) {
+    /**
+     * A user has a role when their account role (users.role, e.g. ROLE_DIRECTOR) matches,
+     * or when one of their active staff positions matches. The account role is checked
+     * first, because most users (director, parents, students...) have no staff position.
+     */
+    private boolean userHasRole(CustomUserDetails user, String role) {
+        if (user.hasRole(role) || user.hasRole(role.toUpperCase())) {
+            return true;
+        }
+        try {
+            return positionResolver.hasRole(user.getId(), role);
+        } catch (RuntimeException e) {
+            log.debug("Position role lookup failed for user {}: {}", user.getId(), e.getMessage());
+            return false;
+        }
+    }
+
+    private boolean userHasPermission(CustomUserDetails user, String permission) {
+        // Director can do everything
+        if (user.hasRole("DIRECTOR")) {
+            return true;
+        }
+        // Permissions from the account role (e.g. MANAGER -> PROPOSAL_CREATE)
+        if (user.getRoles() != null) {
+            for (String role : user.getRoles()) {
+                if (positionResolver.permissionsForRole(role).contains(permission)) {
+                    return true;
+                }
+            }
+        }
+        try {
+            return positionResolver.hasPermission(user.getId(), permission)
+                    || positionResolver.hasPermission(user.getId(), "ALL_PERMISSIONS");
+        } catch (RuntimeException e) {
+            log.debug("Position permission lookup failed for user {}: {}", user.getId(), e.getMessage());
+            return false;
+        }
+    }
+
+    private void checkRoles(CustomUserDetails user, String[] requiredRoles, boolean requireAll) {
+        Long userId = user.getId();
         if (requireAll) {
             for (String role : requiredRoles) {
-                if (!positionResolver.hasRole(userId, role)) {
+                if (!userHasRole(user, role)) {
                     log.warn("User {} missing required role: {}", userId, role);
                     throw new AccessDeniedException("Missing required role: " + role);
                 }
@@ -101,22 +141,23 @@ public class AuthorizationAspect {
         } else {
             boolean hasRole = false;
             for (String role : requiredRoles) {
-                if (positionResolver.hasRole(userId, role)) {
+                if (userHasRole(user, role)) {
                     hasRole = true;
                     break;
                 }
             }
             if (!hasRole) {
-                log.warn("User {} missing any of required roles: {}", userId, Arrays.toString(requiredRoles));
+                log.warn("User {} (roles {}) missing any of required roles: {}", userId, user.getRoles(), Arrays.toString(requiredRoles));
                 throw new AccessDeniedException("Required role not found: " + Arrays.toString(requiredRoles));
             }
         }
     }
 
-    private void checkPermissions(Long userId, String[] requiredPermissions, boolean requireAll) {
+    private void checkPermissions(CustomUserDetails user, String[] requiredPermissions, boolean requireAll) {
+        Long userId = user.getId();
         if (requireAll) {
             for (String permission : requiredPermissions) {
-                if (!positionResolver.hasPermission(userId, permission)) {
+                if (!userHasPermission(user, permission)) {
                     log.warn("User {} missing required permission: {}", userId, permission);
                     throw new AccessDeniedException("Missing required permission: " + permission);
                 }
@@ -124,7 +165,7 @@ public class AuthorizationAspect {
         } else {
             boolean hasPermission = false;
             for (String permission : requiredPermissions) {
-                if (positionResolver.hasPermission(userId, permission)) {
+                if (userHasPermission(user, permission)) {
                     hasPermission = true;
                     break;
                 }

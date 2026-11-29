@@ -38,19 +38,6 @@ public class TeacherPortalController {
         this.lessonPlanService = lessonPlanService;
     }
 
-    // ============================================================
-    // 1. DASHBOARD & STUDENTS
-    // ============================================================
-    @GetMapping("/dashboard")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> getDashboard(@RequestParam Long classId, @RequestParam Long subjectId) {
-        Map<String, Object> stats = new HashMap<>();
-        stats.put("classAverage", 78.5); // Mocked for Phase 1
-        stats.put("highestScore", 95.0);
-        stats.put("lowestScore", 45.0);
-        stats.put("attendanceRate", 92.5);
-        return ResponseEntity.ok(ApiResponse.success(stats));
-    }
-
     @GetMapping("/students")
     public ResponseEntity<ApiResponse<List<Student>>> getStudentsForClass(@RequestParam Long classId) {
         // Returns all students so the UI table populates
