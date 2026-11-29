@@ -53,36 +53,41 @@ export const AuthProvider = ({ children }) => {
     return () => window.removeEventListener('auth:logout', onLogout);
   }, []);
 
+  // Save tokens + user from a login/register response ({ accessToken, refreshToken, user })
+  const startSession = (res) => {
+    const data = res.data?.data;
+    if (!res.data?.success || !data?.accessToken) {
+      return { success: false, error: res.data?.message || 'Invalid email or password' };
+    }
+
+    const info = data.user || {};
+    const role = toFrontendRole(info.roles);
+    if (!role) {
+      return { success: false, error: 'This account has no role in the web app' };
+    }
+
+    const loggedInUser = {
+      id: info.id,
+      username: info.username,
+      email: info.email,
+      name: info.fullName || info.username,
+      role,
+      roles: info.roles,
+      avatarUrl: info.avatarUrl,
+    };
+
+    localStorage.setItem('token', data.accessToken);
+    if (data.refreshToken) localStorage.setItem('refreshToken', data.refreshToken);
+    localStorage.setItem('user', JSON.stringify(loggedInUser));
+    setUser(loggedInUser);
+    return { success: true, user: loggedInUser };
+  };
+
   // Calls POST /api/auth/login and stores the real JWT
   const login = async (email, password) => {
     try {
       const res = await api.post('/auth/login', { username: email.trim(), password });
-      const data = res.data?.data;
-      if (!res.data?.success || !data?.accessToken) {
-        return { success: false, error: res.data?.message || 'Invalid email or password' };
-      }
-
-      const info = data.user || {};
-      const role = toFrontendRole(info.roles);
-      if (!role) {
-        return { success: false, error: 'This account has no role in the web app' };
-      }
-
-      const loggedInUser = {
-        id: info.id,
-        username: info.username,
-        email: info.email,
-        name: info.fullName || info.username,
-        role,
-        roles: info.roles,
-        avatarUrl: info.avatarUrl,
-      };
-
-      localStorage.setItem('token', data.accessToken);
-      if (data.refreshToken) localStorage.setItem('refreshToken', data.refreshToken);
-      localStorage.setItem('user', JSON.stringify(loggedInUser));
-      setUser(loggedInUser);
-      return { success: true, user: loggedInUser };
+      return startSession(res);
     } catch (err) {
       const status = err.response?.status;
       if (status === 401 || status === 403 || status === 400) {
@@ -92,6 +97,24 @@ export const AuthProvider = ({ children }) => {
         return { success: false, error: 'Cannot reach the server. Is the backend running on port 8081?' };
       }
       return { success: false, error: err.response?.data?.message || 'Login failed' };
+    }
+  };
+
+  // Sign up: POST /api/auth/register. Backend only accepts role PARENT or STUDENT.
+  const register = async ({ firstName, lastName, email, phone, password, role }) => {
+    try {
+      const res = await api.post('/auth/register', {
+        firstName, lastName, email: email.trim(), phone, password, role: role.toUpperCase(),
+      });
+      return startSession(res);
+    } catch (err) {
+      if (!err.response) {
+        return { success: false, error: 'Cannot reach the server. Is the backend running on port 8081?' };
+      }
+      const body = err.response.data || {};
+      const fieldErrors = body.validationErrors || body.errors;
+      const firstFieldError = fieldErrors && typeof fieldErrors === 'object' ? Object.values(fieldErrors)[0] : null;
+      return { success: false, error: (typeof firstFieldError === 'string' && firstFieldError) || body.message || 'Sign up failed' };
     }
   };
 
@@ -113,7 +136,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, updateUser }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, updateUser }}>
       {children}
     </AuthContext.Provider>
   );

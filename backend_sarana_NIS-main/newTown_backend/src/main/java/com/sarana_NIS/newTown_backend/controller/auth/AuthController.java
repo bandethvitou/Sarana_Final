@@ -35,6 +35,15 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success("Login successful", response));
     }
 
+    @PostMapping("/register")
+    @PublicEndpoint
+    @Operation(summary = "Sign up (Parent or Student only)")
+    public ResponseEntity<ApiResponse<LoginResponse>> register(
+            @Valid @RequestBody RegisterRequest request) {
+        LoginResponse response = authService.register(request);
+        return ResponseEntity.ok(ApiResponse.success("Account created", response));
+    }
+
     @PostMapping("/logout")
     @PublicEndpoint
     @Operation(summary = "Logout from the system")
